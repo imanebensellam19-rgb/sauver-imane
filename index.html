@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ayoub Rogier - Sauve Imane! 💍</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a0a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Nunito', sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 390px;
+    height: 700px;
+    overflow: hidden;
+    border-radius: 30px;
+    box-shadow: 0 0 60px rgba(255,180,100,0.3), 0 0 120px rgba(180,100,255,0.15);
+  }
+
+  canvas {
+    display: block;
+    width: 390px;
+    height: 700px;
+    image-rendering: pixelated;
+  }
+
+  #ui {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+  }
+
+  #score {
+    position: absolute;
+    top: 20px; left: 20px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 22px;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  #lives {
+    position: absolute;
+    top: 20px; right: 20px;
+    font-size: 22px;
+  }
+
+  #powerupBar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+  }
+
+  .powerBtn {
+    pointer-events: all;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(6px);
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 14px;
+    padding: 8px 14px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 13px;
+    color: #fff;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    min-width: 70px;
+  }
+
+  .powerBtn:active { transform: scale(0.92); }
+  .powerBtn.used { opacity: 0.35; pointer-events: none; }
+  .powerBtn .emoji { font-size: 20px; display: block; }
+
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(160deg, #1a0a2e 0%, #2d0a4e 50%, #1a0a2e 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    text-align: center;
+    pointer-events: all;
+    z-index: 10;
+  }
+
+  #overlay.hidden { display: none; }
+
+  .overlay-emoji { font-size: 60px; margin-bottom: 10px; animation: bounce 1s infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-15px); } }
+
+  .overlay-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    color: #ffd700;
+    line-height: 1.2;
+    margin-bottom: 16px;
+    text-shadow: 0 2px 12px rgba(255,215,0,0.4);
+  }
+
+  .overlay-msg {
+    font-size: 15px;
+    color: rgba(255,255,255,0.85);
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+
+  .big-btn {
+    background: linear-gradient(135deg, #ff6b6b, #ee0979);
+    border: none;
+    border-radius: 50px;
+    padding: 16px 40px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 20px;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(238,9,121,0.4);
+    transition: transform 0.15s;
+  }
+
+  .big-btn:active { transform: scale(0.95); }
+
+  #shieldFlash {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(circle, rgba(100,200,255,0.3), transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  #shieldFlash.active { opacity: 1; }
+
+  #powerupMsg {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    color: #7effd4;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+    white-space: nowrap;
+  }
+
+  #powerupMsg.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+  <canvas id="c" width="390" height="700"></canvas>
+  <div id="ui">
+    <div id="score">🏃 0m</div>
+    <div id="lives">❤️❤️❤️</div>
+    <div id="powerupMsg"></div>
+    <div id="shieldFlash"></div>
+    <div id="powerupBar">
+      <button class="powerBtn" id="btn-dua" onclick="activatePower('dua')">
+        <span class="emoji">🤲</span>Dua
+      </button>
+      <button class="powerBtn" id="btn-sabr" onclick="activatePower('sabr')">
+        <span class="emoji">🌙</span>Sabr
+      </button>
+      <button class="powerBtn" id="btn-tawakkul" onclick="activatePower('tawakkul')">
+        <span class="emoji">⭐</span>Tawakkul
+      </button>
+    </div>
+  </div>
+  <div id="overlay">
+    <div class="overlay-emoji">💍</div>
+    <div class="overlay-title">Ayoub Rogier,<br>ta mission !</div>
+    <div class="overlay-msg">Imane en a marre de ses études,<br>elle t'attend ! 💘<br><br>Évite les obstacles et viens la retrouver<br>au bout du chemin !<br><br>🤲 Dua · 🌙 Sabr · ⭐ Tawakkul<br><em style="font-size:13px;opacity:0.7">= invincibilité temporaire</em></div>
+    <button class="big-btn" onclick="startGame()">Yalla ! 🏃</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 390, H = 700;
+
+// ── Game state ──
+let state = 'idle';
+let score = 0;
+let lives = 3;
+let frame = 0;
+let speed = 3.5;
+let shieldActive = false;
+let shieldTimer = 0;
+let invincibleFlash = 0;
+let gameOver = false;
+let won = false;
+let powers = { dua: true, sabr: true, tawakkul: true };
+let hitCooldown = 0;
+
+// ── Lanes ──
+const LANES = [65, 195, 325];
+let lane = 1;
+let targetLane = 1;
+let playerX = LANES[1];
+
+// ── Player animation ──
+let runFrame = 0;
+let runTimer = 0;
+
+// ── Obstacles ──
+let obstacles = [];
+let obstacleTimer = 0;
+let obstacleInterval = 90;
+
+// ── Coins / power tokens ──
+let tokens = [];
+let tokenTimer = 0;
+
+// ── Background ──
+let bgY = 0;
+let buildings = [];
+
+// ── Win condition ──
+const WIN_SCORE = 1000;
+let winAnimFrame = 0;
+
+// ── Input ──
+let touchStartX = 0;
+let touchStartY = 0;
+
+canvas.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+canvas.addEventListener('touchend', e => {
+  if (state !== 'playing') return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 30) moveLane(1);
+    else if (dx < -30) moveLane(-1);
+  } else {
+    if (dy < -30) jump();
+  }
+}, { passive: true });
+
+document.addEventListener('keydown', e => {
+  if (state !== 'playing') return;
+  if (e.key === 'ArrowLeft') moveLane(-1);
+  if (e.key === 'ArrowRight') moveLane(1);
+  if (e.key === 'ArrowUp' || e.key === ' ') jump();
+});
+
+function moveLane(dir) {
+  const newLane = Math.max(0, Math.min(2, lane + dir));
+  if (newLane !== lane) { lane = newLane; }
+}
+
+// ── Jump ──
+let isJumping = false;
+let jumpVY = 0;
+let playerY = 0; // offset from ground
+
+function jump() {
+  if (!isJumping) {
+    isJumping = true;
+    jumpVY = -18;
+  }
+}
+
+// ── Init buildings ──
+function initBuildings() {
+  buildings = [];
+  for (let i = 0; i < 6; i++) {
+    buildings.push({
+      x: Math.random() * W,
+      y: Math.random() * H * 0.5,
+      w: 40 + Math.random() * 60,
+      h: 80 + Math.random() * 120,
+      color: `hsl(${220 + Math.random()*40}, 30%, ${15 + Math.random()*15}%)`
+    });
+  }
+}
+
+// ── Obstacle types ──
+const OBSTACLE_TYPES = [
+  { id: 'sign', label: 'Panneau 🚧', color: '#e07b30', emoji: '🚧', lane: -1 },
+  { id: 'barrier', label: 'Barrière 🚦', color: '#e84040', emoji: '🚦', lane: -1 },
+  { id: 'cone', label: 'Cône 🔶', color: '#f0a020', emoji: '🔶', lane: -1 },
+  { id: 'puddle', label: 'Flaque 💧', color: '#4090e0', emoji: '💧', lane: -1 },
+  { id: 'pothole', label: 'Nid-de-poule 🕳️', color: '#555', emoji: '🕳️', lane: -1 },
+  { id: 'bike', label: 'Vélo 🚲', color: '#40a060', emoji: '🚲', lane: -1 },
+];
+
+function spawnObstacle() {
+  const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+  const l = Math.floor(Math.random() * 3);
+  obstacles.push({
+    ...type,
+    lane: l,
+    x: LANES[l],
+    y: -60,
+    w: 52,
+    h: 52,
+    passed: false
+  });
+}
+
+// ── Token types ──
+const TOKEN_TYPES = ['🤲', '🌙', '⭐', '💍'];
+
+function spawnToken() {
+  const l = Math.floor(Math.random() * 3);
+  tokens.push({
+    lane: l,
+    x: LANES[l],
+    y: -40,
+    emoji: TOKEN_TYPES[Math.floor(Math.random() * TOKEN_TYPES.length)],
+    collected: false
+  });
+}
+
+// ── Draw helpers ──
+function drawRoundRect(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x - w/2, y - h/2, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+// ── Draw player (Ayoub in spaceship) ──
+function drawPlayer(x, groundY) {
+  const py = groundY - 56 - playerY;
+  const bob = Math.sin(frame * 0.08) * (isJumping ? 0 : 4);
+  const tilt = isJumping ? -0.18 : Math.sin(frame * 0.08) * 0.06;
+
+  ctx.save();
+  ctx.translate(x, py + bob);
+  ctx.rotate(tilt);
+
+  if (hitCooldown > 0 && Math.floor(hitCooldown / 5) % 2 === 0) ctx.globalAlpha = 0.4;
+
+  // Shield glow
+  if (shieldActive) {
+    ctx.save();
+    ctx.globalAlpha = 0.3 + Math.sin(frame * 0.2) * 0.15;
+    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 52);
+    grad.addColorStop(0, '#7ef5ff');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 52, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Engine flames
+  const flameSize = 8 + Math.sin(frame * 0.3) * 4;
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  // Left flame
+  const flameL = ctx.createRadialGradient(-18, 22, 0, -18, 28, flameSize + 4);
+  flameL.addColorStop(0, '#fff');
+  flameL.addColorStop(0.3, '#ffdd00');
+  flameL.addColorStop(0.7, '#ff6600');
+  flameL.addColorStop(1, 'transparent');
+  ctx.fillStyle = flameL;
+  ctx.beginPath();
+  ctx.ellipse(-18, 26 + flameSize / 2, 7, flameSize, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Right flame
+  const flameR = ctx.createRadialGradient(18, 22, 0, 18, 28, flameSize + 4);
+  flameR.addColorStop(0, '#fff');
+  flameR.addColorStop(0.3, '#ffdd00');
+  flameR.addColorStop(0.7, '#ff6600');
+  flameR.addColorStop(1, 'transparent');
+  ctx.fillStyle = flameR;
+  ctx.beginPath();
+  ctx.ellipse(18, 26 + flameSize / 2, 7, flameSize, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Ship body
+  const bodyGrad = ctx.createLinearGradient(-30, -20, 30, 20);
+  bodyGrad.addColorStop(0, '#4a90d9');
+  bodyGrad.addColorStop(0.4, '#1a4fa0');
+  bodyGrad.addColorStop(1, '#0d2d6e');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -32);
+  ctx.bezierCurveTo(22, -20, 28, 0, 26, 18);
+  ctx.lineTo(-26, 18);
+  ctx.bezierCurveTo(-28, 0, -22, -20, 0, -32);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ship metallic edge
+  ctx.strokeStyle = 'rgba(180,220,255,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Wings
+  ctx.fillStyle = '#0d2d6e';
+  // Left wing
+  ctx.beginPath();
+  ctx.moveTo(-24, 10);
+  ctx.lineTo(-42, 22);
+  ctx.lineTo(-38, 28);
+  ctx.lineTo(-20, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(100,160,255,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Right wing
+  ctx.beginPath();
+  ctx.moveTo(24, 10);
+  ctx.lineTo(42, 22);
+  ctx.lineTo(38, 28);
+  ctx.lineTo(20, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Engine pods
+  ctx.fillStyle = '#1a3a6e';
+  ctx.beginPath(); ctx.roundRect(-24, 14, 14, 10, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(10, 14, 14, 10, 4); ctx.fill();
+
+  // STIB stripe
+  ctx.fillStyle = '#ffd700';
+  ctx.fillRect(-26, 4, 52, 5);
+
+  // Cockpit bubble
+  const cockpitGrad = ctx.createRadialGradient(-5, -14, 2, 0, -10, 18);
+  cockpitGrad.addColorStop(0, 'rgba(200,240,255,0.95)');
+  cockpitGrad.addColorStop(0.5, 'rgba(100,180,255,0.6)');
+  cockpitGrad.addColorStop(1, 'rgba(30,80,160,0.3)');
+  ctx.fillStyle = cockpitGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 16, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Cockpit shine
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(-5, -16, 6, 5, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ── Ayoub's face inside cockpit ──
+  // Head
+  ctx.fillStyle = '#c8956c';
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 10, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Short hair
+  ctx.fillStyle = '#1a0a00';
+  ctx.beginPath();
+  ctx.ellipse(0, -18, 10, 6, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(-10, -20, 4, 8);
+  ctx.fillRect(6, -20, 4, 8);
+
+  // Eyes
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.ellipse(-4, -11, 2, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(4, -11, 2, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(-3.2, -11.8, 0.7, 0.7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(4.8, -11.8, 0.7, 0.7, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Light beard
+  ctx.fillStyle = 'rgba(40,15,5,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, -4, 8, 5, 0, 0, Math.PI);
+  ctx.fill();
+
+  // Smile
+  ctx.strokeStyle = '#b06040';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, -7, 3.5, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  // Helmet ring around face
+  ctx.strokeStyle = 'rgba(100,200,255,0.6)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 13, 15, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ── Draw Ayoub standing in STIB uniform (win screen) ──
+function drawAyoubStanding(x, baseY) {
+  const y = baseY;
+  const bob = Math.sin(winAnimFrame * 0.05) * 3;
+
+  ctx.save();
+
+  // Legs
+  ctx.fillStyle = '#1a3a6e';
+  ctx.beginPath(); ctx.roundRect(x - 10, y + bob + 30, 10, 28, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x + 1, y + bob + 30, 10, 28, 4); ctx.fill();
+
+  // Shoes
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.ellipse(x - 6, y + bob + 60, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 6, y + bob + 60, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Body - STIB blue
+  ctx.fillStyle = '#1a4fa0';
+  drawRoundRect(x, y + bob + 14, 30, 30, 8, '#1a4fa0');
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 8px Nunito';
+  ctx.textAlign = 'center';
+  ctx.fillText('STIB', x, y + bob + 16);
+
+  // Arms relaxed
+  ctx.fillStyle = '#1a4fa0';
+  ctx.beginPath(); ctx.roundRect(x - 22, y + bob + 2, 9, 22, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x + 13, y + bob + 2, 9, 22, 4); ctx.fill();
+
+  // Hands
+  ctx.fillStyle = '#c8956c';
+  ctx.beginPath(); ctx.ellipse(x - 18, y + bob + 26, 5, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 18, y + bob + 26, 5, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Neck
+  ctx.fillStyle = '#c8956c';
+  drawRoundRect(x, y + bob - 4, 10, 10, 4, '#c8956c');
+
+  // Head
+  ctx.fillStyle = '#c8956c';
+  ctx.beginPath(); ctx.ellipse(x, y + bob - 20, 17, 19, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Short hair
+  ctx.fillStyle = '#1a0a00';
+  ctx.beginPath(); ctx.ellipse(x, y + bob - 30, 17, 10, 0, Math.PI, 0); ctx.fill();
+  ctx.fillRect(x - 17, y + bob - 30, 5, 12);
+  ctx.fillRect(x + 12, y + bob - 30, 5, 12);
+
+  // Eyes
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.ellipse(x - 6, y + bob - 20, 3, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 6, y + bob - 20, 3, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(x - 5, y + bob - 21, 1, 1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 7, y + bob - 21, 1, 1, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Light beard
+  ctx.fillStyle = 'rgba(50,20,5,0.35)';
+  ctx.beginPath(); ctx.ellipse(x, y + bob - 11, 12, 8, 0, 0, Math.PI); ctx.fill();
+
+  // Smile
+  ctx.strokeStyle = '#b06040';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y + bob - 14, 5, 0.2, Math.PI - 0.2); ctx.stroke();
+
+  // STIB cap
+  ctx.fillStyle = '#0d2d6e';
+  ctx.beginPath(); ctx.ellipse(x, y + bob - 34, 19, 7, 0, Math.PI, 0); ctx.fill();
+  ctx.fillRect(x - 19, y + bob - 37, 38, 7);
+  ctx.beginPath(); ctx.ellipse(x, y + bob - 37, 22, 5, 0, Math.PI, 0); ctx.fill();
+
+  ctx.restore();
+}
+
+// ── Draw Imane (bride at end) ──
+function drawImane(x, y) {
+  ctx.save();
+  const bob = Math.sin(frame * 0.05) * 4;
+
+  // Dress - white flowing
+  ctx.fillStyle = '#fff8f0';
+  ctx.beginPath();
+  ctx.moveTo(x - 25, y + bob + 20);
+  ctx.bezierCurveTo(x - 35, y + bob + 50, x - 30, y + bob + 80, x - 20, y + bob + 90);
+  ctx.lineTo(x + 20, y + bob + 90);
+  ctx.bezierCurveTo(x + 30, y + bob + 80, x + 35, y + bob + 50, x + 25, y + bob + 20);
+  ctx.closePath();
+  ctx.fill();
+  // Dress lace detail
+  ctx.strokeStyle = 'rgba(255,200,180,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Body top
+  ctx.fillStyle = '#fff8f0';
+  drawRoundRect(x, y + bob + 8, 24, 26, 8, '#fff8f0');
+
+  // Hijab
+  ctx.fillStyle = '#fff0e8';
+  ctx.beginPath();
+  ctx.ellipse(x, y + bob - 18, 20, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Hijab wrap
+  ctx.fillStyle = '#ffe8d8';
+  ctx.beginPath();
+  ctx.ellipse(x, y + bob, 22, 14, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 22, y + bob);
+  ctx.bezierCurveTo(x - 28, y + bob + 20, x - 20, y + bob + 35, x - 14, y + bob + 20);
+  ctx.lineTo(x - 22, y + bob);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 22, y + bob);
+  ctx.bezierCurveTo(x + 28, y + bob + 20, x + 20, y + bob + 35, x + 14, y + bob + 20);
+  ctx.lineTo(x + 22, y + bob);
+  ctx.fill();
+
+  // Face
+  ctx.fillStyle = '#c8956c';
+  ctx.beginPath();
+  ctx.ellipse(x, y + bob - 18, 14, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyebrows (dark, defined)
+  ctx.strokeStyle = '#2a0a00';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 10, y + bob - 24); ctx.quadraticCurveTo(x - 6, y + bob - 27, x - 2, y + bob - 24); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 2, y + bob - 24); ctx.quadraticCurveTo(x + 6, y + bob - 27, x + 10, y + bob - 24); ctx.stroke();
+
+  // Eyes (brown, large)
+  ctx.fillStyle = '#3a1500';
+  ctx.beginPath(); ctx.ellipse(x - 5, y + bob - 18, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 5, y + bob - 18, 3.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(x - 4, y + bob - 19, 1, 1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 6, y + bob - 19, 1, 1, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Smile
+  ctx.strokeStyle = '#b06040';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y + bob - 12, 5, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  // Bouquet
+  ctx.font = '22px serif';
+  ctx.fillText('💐', x + 18, y + bob + 30);
+
+  // Veil
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y + bob - 38);
+  ctx.bezierCurveTo(x + 30, y + bob - 20, x + 35, y + bob + 40, x + 25, y + bob + 80);
+  ctx.lineTo(x + 5, y + bob + 80);
+  ctx.bezierCurveTo(x + 15, y + bob + 40, x + 12, y + bob - 10, x - 2, y + bob - 38);
+  ctx.fill();
+
+  // Crown
+  ctx.font = '20px serif';
+  ctx.fillText('👑', x - 12, y + bob - 36);
+
+  ctx.restore();
+}
+
+// ── Draw obstacle ──
+function drawObstacle(obs) {
+  ctx.save();
+  const shake = shieldActive ? 0 : 0;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(obs.x, obs.y + obs.h / 2 + 4, obs.w / 2, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Box
+  drawRoundRect(obs.x, obs.y, obs.w, obs.h, 12, obs.color, 'rgba(255,255,255,0.2)');
+
+  // Emoji
+  ctx.font = '28px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(obs.emoji, obs.x, obs.y);
+
+  // Label below
+  ctx.font = 'bold 9px Nunito';
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(obs.label.split(' ')[0], obs.x, obs.y + obs.h / 2 + 4);
+
+  ctx.restore();
+}
+
+// ── Draw background ──
+function drawBackground() {
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+  sky.addColorStop(0, '#0d0620');
+  sky.addColorStop(1, '#1e1040');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  for (let i = 0; i < 40; i++) {
+    const sx = ((i * 137.5 + frame * 0.2) % W);
+    const sy = ((i * 97.3) % (H * 0.5));
+    const ss = (i % 3 === 0) ? 2 : 1;
+    ctx.beginPath();
+    ctx.arc(sx, sy, ss, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Moon
+  ctx.fillStyle = '#ffe8a0';
+  ctx.beginPath();
+  ctx.arc(320, 60, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1e1040';
+  ctx.beginPath();
+  ctx.arc(330, 55, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Buildings
+  buildings.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // Windows
+    ctx.fillStyle = 'rgba(255,230,100,0.25)';
+    for (let wy = b.y + 10; wy < b.y + b.h - 15; wy += 20) {
+      for (let wx = b.x + 8; wx < b.x + b.w - 8; wx += 18) {
+        if (Math.random() > 0.3) {
+          ctx.fillRect(wx, wy, 8, 10);
+        }
+      }
+    }
+  });
+
+  // Road
+  const roadGrad = ctx.createLinearGradient(0, H * 0.6, 0, H);
+  roadGrad.addColorStop(0, '#2a2040');
+  roadGrad.addColorStop(1, '#1a1030');
+  ctx.fillStyle = roadGrad;
+  ctx.fillRect(0, H * 0.6, W, H * 0.4);
+
+  // Lane lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([30, 20]);
+  ctx.lineDashOffset = -bgY % 50;
+  [130, 260].forEach(lx => {
+    ctx.beginPath();
+    ctx.moveTo(lx, H * 0.6);
+    ctx.lineTo(lx, H);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // Sidewalks
+  ctx.fillStyle = '#2e2446';
+  ctx.fillRect(0, H * 0.62, 30, H * 0.38);
+  ctx.fillRect(W - 30, H * 0.62, 30, H * 0.38);
+}
+
+// ── Ground Y for each lane ──
+const GROUND_Y = 580;
+
+// ── Main draw ──
+function drawGame() {
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+
+  // Tokens
+  tokens.forEach(t => {
+    if (t.collected) return;
+    ctx.font = '26px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t.emoji, t.x, t.y);
+  });
+
+  // Obstacles
+  obstacles.forEach(o => drawObstacle(o));
+
+  // Player
+  if (!(hitCooldown > 0 && Math.floor(hitCooldown / 5) % 2 === 0)) {
+    drawPlayer(LANES[lane], GROUND_Y);
+  } else {
+    drawPlayer(LANES[lane], GROUND_Y);
+  }
+}
+
+// ── Win screen draw ──
+function drawWin() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Festive background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1a0530');
+  bg.addColorStop(0.5, '#3a0a5e');
+  bg.addColorStop(1, '#1a0530');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Confetti
+  for (let i = 0; i < 60; i++) {
+    const cx = ((i * 73 + winAnimFrame * (1 + i % 3)) % W);
+    const cy = ((i * 53 + winAnimFrame * (0.5 + i % 4)) % H);
+    const colors = ['#ffd700','#ff6b9d','#7ef5ff','#a0ff70','#ff9f40'];
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(winAnimFrame * 0.05 + i);
+    ctx.fillRect(-4, -4, 8, 4);
+    ctx.restore();
+  }
+
+  // Draw Ayoub and Imane together
+  const centerY = H * 0.45;
+  drawAyoubStanding(W / 2 - 55, centerY);
+  drawImane(W / 2 + 55, centerY);
+
+  // Hearts between them
+  ctx.font = '28px serif';
+  ctx.textAlign = 'center';
+  const heartBob = Math.sin(winAnimFrame * 0.1) * 8;
+  ctx.fillText('💕', W / 2, centerY - 20 + heartBob);
+
+  // Text
+  ctx.font = 'bold 26px Fredoka One, cursive';
+  ctx.textAlign = 'center';
+  const textGrad = ctx.createLinearGradient(0, H * 0.15, W, H * 0.2);
+  textGrad.addColorStop(0, '#ffd700');
+  textGrad.addColorStop(0.5, '#fff');
+  textGrad.addColorStop(1, '#ffd700');
+  ctx.fillStyle = textGrad;
+  ctx.fillText('Mabrook ! 🎊', W / 2, H * 0.17);
+
+  ctx.font = '15px Nunito';
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText('Ayoub & Imane', W / 2, H * 0.82);
+  ctx.fillText('Pour toujours inchallah 💍', W / 2, H * 0.87);
+  ctx.font = 'bold 13px Nunito';
+  ctx.fillStyle = 'rgba(255,215,0,0.8)';
+  ctx.fillText('Score: ' + score + 'm', W / 2, H * 0.92);
+
+  winAnimFrame++;
+}
+
+// ── Update ──
+function update() {
+  if (state !== 'playing') return;
+
+  frame++;
+  bgY += speed;
+  score = Math.floor(frame * 0.5);
+
+  // Speed ramp
+  if (frame % 300 === 0 && speed < 8) speed += 0.3;
+
+  // Player X smooth
+  playerX += (LANES[lane] - playerX) * 0.2;
+
+  // Jump physics
+  if (isJumping) {
+    playerY -= jumpVY;
+    jumpVY += 1.2;
+    if (playerY <= 0) {
+      playerY = 0;
+      isJumping = false;
+      jumpVY = 0;
+    }
+  }
+
+  // Run animation
+  runTimer++;
+  if (runTimer > 6) { runFrame++; runTimer = 0; }
+
+  // Shield timer
+  if (shieldActive) {
+    shieldTimer--;
+    if (shieldTimer <= 0) {
+      shieldActive = false;
+      document.getElementById('shieldFlash').classList.remove('active');
+    }
+  }
+
+  // Hit cooldown
+  if (hitCooldown > 0) hitCooldown--;
+
+  // Obstacles
+  obstacleTimer++;
+  if (obstacleTimer >= obstacleInterval) {
+    spawnObstacle();
+    obstacleTimer = 0;
+    obstacleInterval = Math.max(45, obstacleInterval - 1);
+  }
+
+  obstacles.forEach(o => { o.y += speed; });
+  obstacles = obstacles.filter(o => o.y < H + 80);
+
+  // Tokens
+  tokenTimer++;
+  if (tokenTimer >= 120) {
+    spawnToken();
+    tokenTimer = 0;
+  }
+  tokens.forEach(t => { t.y += speed; });
+  tokens = tokens.filter(t => t.y < H + 40);
+
+  // Collision - obstacles
+  obstacles.forEach(o => {
+    if (o.passed) return;
+    const px = LANES[lane];
+    const py = GROUND_Y - 30 - playerY;
+    const dist = Math.hypot(px - o.x, py - o.y);
+    if (dist < 30) {
+      if (shieldActive) {
+        o.passed = true;
+        return;
+      }
+      if (hitCooldown === 0) {
+        lives--;
+        hitCooldown = 80;
+        o.passed = true;
+        updateLives();
+        if (lives <= 0) endGame();
+      }
+    }
+    if (o.y > GROUND_Y + 60) o.passed = true;
+  });
+
+  // Collision - tokens
+  tokens.forEach(t => {
+    if (t.collected) return;
+    const px = LANES[lane];
+    const py = GROUND_Y - 30 - playerY;
+    const dist = Math.hypot(px - t.x, py - t.y);
+    if (dist < 35) {
+      t.collected = true;
+      // Slight score bonus
+      score += 20;
+    }
+  });
+
+  // Score display
+  document.getElementById('score').textContent = '🏃 ' + score + 'm';
+
+  // Win condition
+  if (score >= WIN_SCORE) {
+    state = 'win';
+    return;
+  }
+}
+
+function updateLives() {
+  const icons = ['❤️', '❤️', '❤️'];
+  document.getElementById('lives').textContent = icons.slice(0, lives).join('') || '💔';
+}
+
+function endGame() {
+  state = 'gameover';
+  showOverlay('gameover');
+}
+
+function showOverlay(type) {
+  const ov = document.getElementById('overlay');
+  ov.classList.remove('hidden');
+  if (type === 'gameover') {
+    ov.innerHTML = `
+      <div class="overlay-emoji">😔</div>
+      <div class="overlay-title">Aïe Ayoub...</div>
+      <div class="overlay-msg">Les obstacles ont eu raison de toi !<br>Mais Imane t'attend toujours... 💕<br><br>Score: <strong>${score}m</strong></div>
+      <button class="big-btn" onclick="startGame()">Réessayer 🏃</button>
+    `;
+  }
+}
+
+// ── Power-ups ──
+function activatePower(name) {
+  if (!powers[name]) return;
+  powers[name] = false;
+  document.getElementById('btn-' + name).classList.add('used');
+
+  shieldActive = true;
+  shieldTimer = 180;
+  document.getElementById('shieldFlash').classList.add('active');
+
+  const msgs = {
+    dua: '🤲 Dua activée — Allah protège !',
+    sabr: '🌙 Sabr — patience et invincibilité !',
+    tawakkul: '⭐ Tawakkul — confiance totale !'
+  };
+
+  const el = document.getElementById('powerupMsg');
+  el.textContent = msgs[name];
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ── Game loop ──
+function loop() {
+  if (state === 'playing') {
+    update();
+    drawGame();
+  } else if (state === 'win') {
+    drawWin();
+    const ov = document.getElementById('overlay');
+    if (!ov.classList.contains('hidden')) return;
+  } else if (state === 'idle') {
+    drawBackground();
+  }
+  requestAnimationFrame(loop);
+}
+
+// ── Start ──
+function startGame() {
+  state = 'playing';
+  score = 0;
+  lives = 3;
+  frame = 0;
+  speed = 3.5;
+  lane = 1;
+  targetLane = 1;
+  playerX = LANES[1];
+  playerY = 0;
+  isJumping = false;
+  obstacles = [];
+  tokens = [];
+  obstacleTimer = 0;
+  tokenTimer = 0;
+  obstacleInterval = 90;
+  shieldActive = false;
+  shieldTimer = 0;
+  hitCooldown = 0;
+  winAnimFrame = 0;
+  powers = { dua: true, sabr: true, tawakkul: true };
+  ['dua', 'sabr', 'tawakkul'].forEach(p => document.getElementById('btn-' + p).classList.remove('used'));
+  updateLives();
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('shieldFlash').classList.remove('active');
+}
+
+initBuildings();
+loop();
+
+// Win loop override
+setInterval(() => {
+  if (state === 'win') drawWin();
+}, 16);
+</script>
+</body>
+</html>
